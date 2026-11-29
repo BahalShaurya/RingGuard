@@ -42,22 +42,24 @@ class GenConfig:
     start: str = "2026-01-01"
     days: int = 120
     # Sized so mules are ~1.5% of accounts (6% inflated precision@k unrealistically).
-    n_individuals: int = 15_500
-    n_merchants: int = 775
-    n_retail_traders: int = 75
-    n_wholesale_traders: int = 45
-    n_employers: int = 185
-    n_billers: int = 40
-    n_cash_agents: int = 90
-    n_cgnat_ips: int = 600
-    n_families: int = 930
-    n_remitters: int = 370
-    n_chit_groups: int = 45
-    n_dormant_legit: int = 185
-    n_group_collectors: int = 600
+    # 10 rings per typology so the test period holds enough rings to measure anything.
+    n_individuals: int = 21_000
+    n_merchants: int = 1_050
+    n_retail_traders: int = 100
+    n_wholesale_traders: int = 60
+    n_employers: int = 250
+    n_billers: int = 55
+    n_cash_agents: int = 120
+    n_cgnat_ips: int = 800
+    n_families: int = 1_250
+    n_remitters: int = 500
+    n_chit_groups: int = 60
+    n_dormant_legit: int = 250
+    n_group_collectors: int = 800
+    n_informal_sellers: int = 800
     frac_new_legit: float = 0.08
-    rings_per_typology: int = 7
-    mule_camouflage_rate: float = 0.3
+    rings_per_typology: int = 10
+    mule_camouflage_rate: float = 0.7
 
 
 class Generator:
@@ -236,11 +238,15 @@ class Generator:
 
         # Social graph: each individual has a few friends.
         n_ind = len(self.individuals)
-        self.friends = {}
+        # Friendships are mutual: if A picks B, B also has A (so legit money flows both ways too).
+        self.friends = {aid: [] for aid in self.individuals}
         for aid in self.individuals:
-            k = int(r.integers(4, 13))
-            self.friends[aid] = [self.individuals[i] for i in r.choice(n_ind, k, replace=False)
-                                 if self.individuals[i] != aid]
+            k = int(r.integers(2, 7))
+            for i in r.choice(n_ind, k, replace=False):
+                b = self.individuals[i]
+                if b != aid and b not in self.friends[aid]:
+                    self.friends[aid].append(b)
+                    self.friends[b].append(aid)
         for fam in self.families:
             for m in fam:
                 self.friends[m] = self.friends[m] + [x for x in fam if x != m]
@@ -327,6 +333,20 @@ class Generator:
                 else:
                     self.add_txn(t_out, c, self.merchants[int(r.integers(len(self.merchants)))],
                                  total, "P2M")
+
+    def informal_sellers(self, n: int) -> None:
+        """Tutors, home bakers, second-hand sellers: many one-off payers (legit high fan-in ratio)."""
+        r = self.rng
+        sellers = [self.individuals[i] for i in r.choice(len(self.individuals), n, replace=False)]
+        for s in sellers:
+            if self.acct[s][S.GT_ROLE] == "individual":
+                self.acct[s][S.GT_ROLE] = "informal_seller"
+            lo = max(0.0, self.acct[s]["created_t"])
+            rate = float(r.uniform(0.08, 0.4))
+            for t in self.daytime(r.poisson(rate * (self.T - lo) / DAY), lo, self.T):
+                buyer = self.individuals[int(r.integers(len(self.individuals)))]
+                if buyer != s:
+                    self.add_txn(t, buyer, s, self.amt(1_200, 0.8, 50, 40_000), "P2P")
 
     def salaries(self) -> None:
         r = self.rng
@@ -486,23 +506,25 @@ class Generator:
         """Give a mule an ordinary-looking life: friends who pay it, some income, light spending."""
         r = self.rng
         n_ind = len(self.individuals)
-        friends = [self.individuals[i] for i in r.choice(n_ind, int(r.integers(3, 9)), replace=False)]
+        # Mules are often ordinary people: their everyday activity level is drawn around the same
+        # range as everyone else's (median set by mule_camouflage_rate), not one fixed low level.
+        scale = self.cfg.mule_camouflage_rate * float(np.exp(0.5 * r.standard_normal()))
+        friends = [self.individuals[i] for i in r.choice(n_ind, int(r.integers(4, 13)), replace=False)]
         self.friends[aid] = friends
         a = self.acct[aid]
         t_lo = max(a["created_t"], 0.0)
-        for t in self.daytime(r.poisson(0.06 * (self.T - t_lo) / DAY), t_lo, self.T):
+        for t in self.daytime(r.poisson(0.12 * scale * (self.T - t_lo) / DAY), t_lo, self.T):
             self.add_txn(t, friends[int(r.integers(len(friends)))], aid,
                          self.amt(900, 1.0, 20, 60_000), "P2P")
-        if r.random() < 0.5:  # part-time / gig income
+        if r.random() < 0.6:  # salaried like ~65% of everyone else, same paydays
             emp = self.employers[int(r.integers(len(self.employers)))]
-            pay = self.amt(14_000, 0.5, 4_000, 60_000)
-            d = 1
-            while d * DAY < self.T:
-                t = d * DAY + r.uniform(4, 7) * HOUR
+            pay = self.amt(22_000, 0.5, 6_000, 120_000)
+            dates = pd.date_range(self.cfg.start, periods=self.cfg.days, freq="D")
+            for d in [i for i, x in enumerate(dates) if x.day == 1]:
+                t = (d + int(r.integers(0, 3))) * DAY + r.uniform(4, 7) * HOUR
                 if t >= t_lo:
-                    self.add_txn(t, emp, aid, float(round(pay * r.uniform(0.9, 1.1))), "SALARY")
-                d += 30
-        self.baseline_activity(aid, scale=self.cfg.mule_camouflage_rate)
+                    self.add_txn(t, emp, aid, float(round(pay * r.uniform(0.97, 1.03))), "SALARY")
+        self.baseline_activity(aid, scale=scale)
 
     def _victims(self, rid: str, entry: str, n: int, t_lo: float, t_hi: float) -> list:
         """n victims each pay `entry` once. Returns sorted [(t, amount)] arriving at entry."""
@@ -650,13 +672,15 @@ class Generator:
     def run(self) -> dict[str, pd.DataFrame]:
         self.build_population()
         for aid in self.individuals:
-            self.baseline_activity(aid)
+            # ~20% are quiet secondary accounts, so "low activity" alone does not mean mule.
+            self.baseline_activity(aid, scale=0.25 if self.rng.random() < 0.2 else 1.0)
         self.salaries()
         self.remittances()
         self.family_transfers()
         self.chit_funds()
         self.dormant_wakeups()
         self.group_collections(self.cfg.n_group_collectors)
+        self.informal_sellers(self.cfg.n_informal_sellers)
         self.inject_rings()
         self.merchant_and_trader_flows()
         return self.to_frames()
