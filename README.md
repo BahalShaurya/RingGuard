@@ -176,6 +176,11 @@ Interactive docs at `http://127.0.0.1:8000/docs` after `.\scripts\tasks.ps1 api`
 - **Claude API path tested only against a mock**; the Ollama path likewise. Only the offline
   template has run on real cases.
 - **Docker**: not built on the author's machine; built and smoke-tested in CI only.
+- **Cross-platform reproducibility**: results are byte-identical on the same operating system.
+  XGBoost training differs slightly between Windows (where the committed reports were made) and
+  Linux (CI): ranking quality is nearly the same, but the training-chosen threshold moves, so
+  threshold-based counts (alerts, false positives per 100 alerts, rings recovered) can differ by
+  about one ring. The CI `demo` job uploads the Linux reports as an artifact for comparison.
 - **Regulation**: the control mapping marks every unverified claim "to be confirmed". It is not
   legal advice.
 
