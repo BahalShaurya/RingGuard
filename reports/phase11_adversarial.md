@@ -6,18 +6,18 @@ The same rings that start after the training cutoff are regenerated with evasion
 
 ```
                   scenario rings full (1 record) rings full (any) rings partly orig-mule recall@thr PR-AUC orig mules PR-AUC all mules  hop mules FP/100 alerts legit world same
-                  baseline                 10/16            12/16        16/16                 0.92             0.937            0.937          0          22.1              yes
-  delays (+24-48h per hop)                  5/16             6/16        16/16                 0.70             0.777            0.777          0          27.1              yes
- split amounts (2-5 parts)                  5/16             5/16        16/16                 0.70             0.796            0.796          0          27.1              yes
-extra hops (1-2 new mules)                  7/16             7/16        16/16                 0.78             0.825            0.906         52          16.1              yes
-        all three combined                  1/16             1/16        16/16                 0.41             0.461            0.656         49          23.2              yes
+                  baseline                  9/16            11/16        16/16                 0.91             0.935            0.935          0          14.0              yes
+  delays (+24-48h per hop)                  5/16             7/16        16/16                 0.62             0.763            0.763          0          19.1              yes
+ split amounts (2-5 parts)                  5/16             6/16        16/16                 0.67             0.782            0.782          0          18.1              yes
+extra hops (1-2 new mules)                  7/16             7/16        16/16                 0.75             0.834            0.913         52          10.0              yes
+        all three combined                  1/16             1/16        16/16                 0.32             0.433            0.664         49          16.0              yes
 ```
 
-Largest drop in full recovery: **all three combined**, 1/16 rings fully recovered in one record, against 10/16 at baseline.
+Largest drop in full recovery: **all three combined**, 1/16 rings fully recovered in one record, against 9/16 at baseline.
 
 ## Warning: account-level PR-AUC can mislead here
 Extra hops add brand-new mule accounts that carry nothing but fraud flow. They are easy to score, so PR-AUC over all mules can stay flat or rise while the original ring members become harder to connect. Judge robustness by ring-level recall and by PR-AUC on the original mules, not by PR-AUC over all mules.
 
-Seen in this run: extra hops (1-2 new mules) (PR-AUC 0.906 over all mules vs 0.825 on the original mules); all three combined (PR-AUC 0.656 over all mules vs 0.461 on the original mules).
+Seen in this run: extra hops (1-2 new mules) (PR-AUC 0.913 over all mules vs 0.834 on the original mules); all three combined (PR-AUC 0.664 over all mules vs 0.433 on the original mules).
 
 Limits: one seed, a small number of test rings; evasion is simulated by the same generator that made the training data.

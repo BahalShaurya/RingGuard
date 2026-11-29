@@ -56,10 +56,10 @@ All results are on **held-out synthetic data**: the test window holds 16 rings t
 
 ### Ring level (`reports/phase5_rings.md`)
 
-- Rings fully recovered in one case record: **10 of 16 (62%)**
-- Rings fully recovered across records: 12 of 16 (75%)
+- Rings fully recovered in one case record: **9 of 16 (56%)**
+- Rings fully recovered across records: 11 of 16 (69%)
 - Rings at least partly recovered: **16 of 16 (100%)**
-- Accounts in case records that are true mules: **74%** of 113
+- Accounts in case records that are true mules: **81%** of 103
 - Multi-account ring records that are mostly mules: 89% of 19
 
 ### Account level (`reports/phase4_model.md`)
@@ -68,35 +68,35 @@ All results are on **held-out synthetic data**: the test window holds 16 rings t
 |---|---|---|---|---|---|---|---|
 | Rules only (count of rules fired) | 0.101 (0.032-0.220) | 0.14 | 0.12 | 57 | 0.21 | 0.14 | 78.9 |
 | Logistic regression | 0.794 (0.698-0.881) | 0.90 | 0.70 | 107 | 0.66 | 0.81 | 33.6 |
-| XGBoost | 0.937 (0.895-0.966) | 1.00 | 0.81 | 104 | 0.78 | 0.92 | 22.1 |
-| XGBoost, 30% of training rings unlabelled | 0.897 (0.855-0.939) | 1.00 | 0.76 | 142 | 0.56 | 0.90 | 44.4 |
+| XGBoost | 0.935 (0.894-0.965) | 1.00 | 0.80 | 93 | 0.86 | 0.91 | 14.0 |
+| XGBoost, 30% of training rings unlabelled | 0.886 (0.843-0.927) | 1.00 | 0.75 | 97 | 0.76 | 0.84 | 23.7 |
 
-Threshold chosen on training data only. False-positive burden for XGBoost: **22 false positives per 100 alerts**.
+Threshold chosen on training data only. False-positive burden for XGBoost: **14 false positives per 100 alerts**.
 
 ### Adversarial evasion (`reports/phase11_adversarial.md`)
 
 | Scenario (no retraining) | Rings fully recovered (one record) | Rings at least partly recovered | Recall, original mules | PR-AUC, original mules | PR-AUC, all mules |
 |---|---|---|---|---|---|
-| baseline | 10/16 | 16/16 | 0.92 | 0.937 | 0.937 |
-| delays (+24-48h per hop) | 5/16 | 16/16 | 0.70 | 0.777 | 0.777 |
-| split amounts (2-5 parts) | 5/16 | 16/16 | 0.70 | 0.796 | 0.796 |
-| extra hops (1-2 new mules) | 7/16 | 16/16 | 0.78 | 0.825 | 0.906 |
-| all three combined | 1/16 | 16/16 | 0.41 | 0.461 | 0.656 |
+| baseline | 9/16 | 16/16 | 0.91 | 0.935 | 0.935 |
+| delays (+24-48h per hop) | 5/16 | 16/16 | 0.62 | 0.763 | 0.763 |
+| split amounts (2-5 parts) | 5/16 | 16/16 | 0.67 | 0.782 | 0.782 |
+| extra hops (1-2 new mules) | 7/16 | 16/16 | 0.75 | 0.834 | 0.913 |
+| all three combined | 1/16 | 16/16 | 0.32 | 0.433 | 0.664 |
 
-Worst case: **all three combined**, 1/16 rings fully recovered (baseline 10/16). Read ring-level recall, not PR-AUC over all mules: added hop mules are new, easy accounts that can make account-level PR-AUC look better than it is (seen here in: extra hops (1-2 new mules), all three combined).
+Worst case: **all three combined**, 1/16 rings fully recovered (baseline 9/16). Read ring-level recall, not PR-AUC over all mules: added hop mules are new, easy accounts that can make account-level PR-AUC look better than it is (seen here in: extra hops (1-2 new mules), all three combined).
 
 ### Fairness signal (`reports/model_risk_metrics.md`)
 
-False positives per 10,000 legitimate accounts: 16.1 in the least active quartile against 3.6 in the next quartile. Quiet accounts carry more of the false-positive burden.
+False positives per 10,000 legitimate accounts: 10.7 in the least active quartile against 1.8 in the next quartile. Quiet accounts carry more of the false-positive burden.
 
 ### Resume bullets (numbers filled by this script)
 
 - Built a graph-based mule-account and fraud-ring detection platform for UPI-style payments, combining rule-based typology detection, graph feature engineering and XGBoost with SHAP explainability.
-- Achieved 62% full ring recovery and 100% partial recovery at 74% precision on held-out synthetic data (16 test rings), and measured degradation under adversarial evasion (worst case: 1/16 rings fully recovered).
+- Achieved 56% full ring recovery and 100% partial recovery at 81% precision on held-out synthetic data (16 test rings), and measured degradation under adversarial evasion (worst case: 1/16 rings fully recovered).
 - Built an analyst dashboard with a hash-chained audit log and an LLM case assistant whose STR drafts require maker-checker approval enforced at the application and database layers.
 - Documented a control mapping to RBI KYC/AML and PMLA requirements and a model risk note, with unverified claims explicitly marked.
 
-XGBoost test PR-AUC: 0.937 (95% CI 0.895-0.966).
+XGBoost test PR-AUC: 0.935 (95% CI 0.894-0.965).
 <!-- metrics:end -->
 
 ## Quickstart
@@ -177,10 +177,12 @@ Interactive docs at `http://127.0.0.1:8000/docs` after `.\scripts\tasks.ps1 api`
   template has run on real cases.
 - **Docker**: not built on the author's machine; built and smoke-tested in CI only.
 - **Cross-platform reproducibility**: results are byte-identical on the same operating system.
-  XGBoost training differs slightly between Windows (where the committed reports were made) and
-  Linux (CI): ranking quality is nearly the same, but the training-chosen threshold moves, so
+  The committed reports and the numbers above come from the Linux CI run, which anyone can
+  reproduce. Data, features and rules are identical on Windows, but XGBoost training differs
+  slightly there: ranking quality is nearly the same, while the training-chosen threshold moves, so
   threshold-based counts (alerts, false positives per 100 alerts, rings recovered) can differ by
-  about one ring. The CI `demo` job uploads the Linux reports as an artifact for comparison.
+  about one ring if you run the pipeline on Windows. The CI `demo` job checks that Linux
+  reproduces the committed reports exactly.
 - **Regulation**: the control mapping marks every unverified claim "to be confirmed". It is not
   legal advice.
 

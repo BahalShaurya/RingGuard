@@ -13,10 +13,10 @@
       "account_type": "individual",
       "accounts": 21071,
       "mules": 71,
-      "alerts": 87,
-      "false_pos": 23,
-      "fp_rate_per_10k_legit": 11.0,
-      "recall": 0.901
+      "alerts": 76,
+      "false_pos": 13,
+      "fp_rate_per_10k_legit": 6.2,
+      "recall": 0.887
     },
     {
       "account_type": "merchant",
@@ -33,19 +33,19 @@
       "account_age": "established",
       "accounts": 21410,
       "mules": 57,
-      "alerts": 72,
-      "false_pos": 22,
-      "fp_rate_per_10k_legit": 10.3,
+      "alerts": 62,
+      "false_pos": 12,
+      "fp_rate_per_10k_legit": 5.6,
       "recall": 0.877
     },
     {
       "account_age": "opened in window",
       "accounts": 1193,
       "mules": 31,
-      "alerts": 32,
+      "alerts": 31,
       "false_pos": 1,
       "fp_rate_per_10k_legit": 8.6,
-      "recall": 1.0
+      "recall": 0.968
     }
   ],
   "activity_quartile": [
@@ -53,36 +53,36 @@
       "activity_quartile": "Q1 (least active)",
       "accounts": 5651,
       "mules": 48,
-      "alerts": 56,
-      "false_pos": 9,
-      "fp_rate_per_10k_legit": 16.1,
-      "recall": 0.979
+      "alerts": 52,
+      "false_pos": 6,
+      "fp_rate_per_10k_legit": 10.7,
+      "recall": 0.958
     },
     {
       "activity_quartile": "Q2",
       "accounts": 5651,
       "mules": 24,
-      "alerts": 22,
-      "false_pos": 2,
-      "fp_rate_per_10k_legit": 3.6,
+      "alerts": 21,
+      "false_pos": 1,
+      "fp_rate_per_10k_legit": 1.8,
       "recall": 0.833
     },
     {
       "activity_quartile": "Q3",
       "accounts": 5650,
       "mules": 12,
-      "alerts": 17,
-      "false_pos": 6,
-      "fp_rate_per_10k_legit": 10.6,
+      "alerts": 13,
+      "false_pos": 2,
+      "fp_rate_per_10k_legit": 3.5,
       "recall": 0.917
     },
     {
       "activity_quartile": "Q4 (most active)",
       "accounts": 5651,
       "mules": 4,
-      "alerts": 9,
-      "false_pos": 6,
-      "fp_rate_per_10k_legit": 10.6,
+      "alerts": 7,
+      "false_pos": 4,
+      "fp_rate_per_10k_legit": 7.1,
       "recall": 0.75
     }
   ],
@@ -116,17 +116,17 @@
       "psi_train_vs_test": 0.087
     },
     {
+      "feature": "in_amount_max",
+      "psi_train_vs_test": 0.001
+    },
+    {
       "feature": "p2m_out_share",
       "psi_train_vs_test": 0.001
     },
     {
       "feature": "reciprocal_amount_share",
       "psi_train_vs_test": 0.003
-    },
-    {
-      "feature": "in_amount_max",
-      "psi_train_vs_test": 0.001
     }
   ],
-  "threshold": 0.3135433793067932
+  "threshold": 0.43729084730148315
 }
