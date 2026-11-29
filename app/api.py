@@ -15,13 +15,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from src import audit, db
+from src import audit, cases, db
 
 app = FastAPI(title="RingGuard", version="0.1.0",
               description="Fraud-ring case API on synthetic data. No authentication (prototype).")
 
-ACTION_TO_STATUS = {"true_positive": "true_positive", "false_positive": "false_positive",
-                    "escalate": "escalated"}
 _engine = None
 
 
@@ -100,15 +98,12 @@ class ActionIn(BaseModel):
 
 @app.post("/cases/{case_id}/action")
 def case_action(case_id: str, body: ActionIn, s: Session = Depends(get_session)) -> dict:
-    c = s.get(db.Case, case_id)
-    if c is None:
-        raise HTTPException(404, f"case {case_id} not found")
-    before = c.status
-    c.status = ACTION_TO_STATUS[body.action]
-    e = audit.append(s, actor=body.analyst, action=f"case_{body.action}", entity_type="case",
-                     entity_id=case_id, payload={"ring_id": c.ring_id, "from": before,
-                                                 "to": c.status, "note": body.note})
-    s.commit()  # status change and its audit entry are committed together
+    try:
+        c, e = cases.apply_action(s, case_id, body.analyst, body.action, body.note)
+    except cases.CaseNotFound:
+        raise HTTPException(404, f"case {case_id} not found") from None
+    except ValueError as err:
+        raise HTTPException(422, str(err)) from None
     return {"case_id": case_id, "status": c.status, "audit_seq": e.seq, "audit_hash": e.hash}
 
 
