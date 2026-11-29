@@ -81,3 +81,24 @@ def test_look_alikes_present(frames):
     roles = set(frames["accounts"][S.GT_ROLE])
     assert {"shopkeeper", "trader", "chit_organizer", "remitter", "family_member",
             "dormant_legit"} <= roles
+
+
+def test_evasion_changes_only_how_rings_move_money(frames):
+    from src.adversarial import legit_fingerprint
+    base_cfg = GenConfig(**SMALL)
+    # Long delays from early on push many forwards past the period end: the hardest case for
+    # keeping the main random stream (and so the legit world) unchanged.
+    ev = Generator(GenConfig(**{**SMALL, "evasion_delay_h": 96.0, "evasion_split": 4,
+                                "evasion_hops": 2, "evasion_from_day": 5})).run()
+    assert legit_fingerprint(ev["transactions"]).equals(legit_fingerprint(frames["transactions"]))
+    vic = lambda f: f["ring_members"][f["ring_members"].role == "victim"].reset_index(drop=True)  # noqa: E731
+    assert vic(ev).equals(vic(frames))
+    hops = ev["accounts"][ev["accounts"][S.GT_ROLE] == "mule_hop"]
+    assert len(hops) > 0 and (hops[S.GT_IS_MULE] == 1).all()
+    # original account ids are untouched: every baseline account still exists unchanged
+    base_acc = frames["accounts"].set_index("account_id")
+    ev_acc = ev["accounts"].set_index("account_id").loc[base_acc.index]
+    pd.testing.assert_frame_equal(base_acc, ev_acc)
+    # evaded rings move money in more, smaller payments
+    assert ev["transactions"][S.GT_IS_FRAUD].sum() > frames["transactions"][S.GT_IS_FRAUD].sum()
+    assert base_cfg.evasion_hops == 0

@@ -60,12 +60,24 @@ class GenConfig:
     frac_new_legit: float = 0.08
     rings_per_typology: int = 10
     mule_camouflage_rate: float = 0.7
+    # Phase 11 evasion (all off by default). Applies only to rings starting on/after
+    # evasion_from_day. Every evasion draw uses a separate RNG, so the legitimate world and the
+    # rings' victims are identical to the baseline; only how the rings move money changes.
+    evasion_delay_h: float = 0.0   # extra wait of up to this many hours before each forward
+    evasion_split: int = 0         # split each forward into 2..evasion_split smaller payments
+    evasion_hops: int = 0          # route each forward through 1..evasion_hops new mule accounts
+    evasion_from_day: float = 84.0
 
 
 class Generator:
     def __init__(self, cfg: GenConfig):
         self.cfg = cfg
         self.rng = np.random.default_rng(cfg.seed)
+        self.erng = np.random.default_rng([cfg.seed, 11])  # evasion-only stream
+        self._ring_start: dict[str, float] = {}
+        self._hop_pool: dict[str, list[str]] = {}
+        self._off: dict[tuple[str, str], float] = {}  # evasion delay offset per (ring, account)
+        self._n_hop = 0
         self.T = cfg.days * DAY
         self.t0 = pd.Timestamp(cfg.start, tz="UTC")
         self.accounts: list[dict] = []
@@ -479,7 +491,88 @@ class Generator:
     def _new_ring(self, typology: str, start_t: float) -> str:
         rid = self._next("R", 3)
         self.rings.append({"ring_id": rid, "typology": typology, "start_t": start_t})
+        self._ring_start[rid] = start_t
         return rid
+
+    # ------------------------------------------------------------------ evasion (Phase 11)
+    def _evading(self, rid: str) -> bool:
+        c = self.cfg
+        active = c.evasion_delay_h > 0 or c.evasion_split > 1 or c.evasion_hops > 0
+        return active and self._ring_start[rid] >= c.evasion_from_day * DAY
+
+    def _new_hop_mule(self, rid: str, typology: str) -> str:
+        """A fresh intermediary account. Own id/device/ip namespace and no main-RNG draws, so no
+        other account, device or ip id changes."""
+        e = self.erng
+        self._n_hop += 1
+        aid, dev, ip = f"A9{self._n_hop:05d}", f"D9{self._n_hop:05d}", f"IP9{self._n_hop:04d}"
+        created = self._ring_start[rid] - float(e.uniform(1, 20)) * DAY
+        a = {"account_id": aid, "account_type": "individual", "created_t": created,
+             "active_from": max(0.0, created), "home_ip": ip, "devices": [dev],
+             S.GT_ROLE: "mule_hop", S.GT_IS_MULE: 1, S.GT_RING_ID: rid, S.GT_TYPOLOGY: typology}
+        self.accounts.append(a)
+        self.acct[aid] = a
+        self.acct_devices.append((aid, dev))
+        self.ring_members.append((rid, aid, "mule"))
+        return aid
+
+    def _evade(self, rid, node, dst, ttype, t_out, amount, typ, dev, ip) -> None:
+        """Emit the forward of `amount` from node to dst with delays, splitting and extra hops.
+
+        Timing works on two clocks. The ring's main-RNG decisions run on the original
+        ("nominal") timeline, exactly as in the baseline. Evasion delays are carried as an offset
+        per (ring, account): the emitted transactions happen at nominal time + offset, and the
+        receiver inherits the largest offset at which money reached it. This keeps every
+        main-RNG draw, and so the whole legitimate world, identical to the baseline.
+        Amounts are not reduced along added hops, so the downstream nominal amounts stay valid."""
+        c, e = self.cfg, self.erng
+        if c.evasion_hops > 0 and rid not in self._hop_pool:
+            self._hop_pool[rid] = [self._new_hop_mule(rid, typ) for _ in range(int(e.integers(2, 5)))]
+        base_off = self._off.get((rid, node), 0.0)
+        extra = float(e.uniform(0.5, 1.0)) * c.evasion_delay_h * HOUR if c.evasion_delay_h else 0.0
+        t0 = t_out + base_off + extra
+        k = int(e.integers(2, c.evasion_split + 1)) if c.evasion_split > 1 else 1
+        arrivals, first = [], True
+        for w in e.dirichlet(np.ones(k)):
+            amt = float(round(amount * w))
+            t = t0 + (float(e.uniform(0, 6)) * HOUR if k > 1 else 0.0)
+            src = node
+            path = []
+            if c.evasion_hops > 0:
+                pool = self._hop_pool[rid]
+                n = int(e.integers(1, c.evasion_hops + 1))
+                path = [pool[int(i)] for i in e.choice(len(pool), min(n, len(pool)), replace=False)]
+            for h in path + [dst]:
+                is_last = h == dst
+                s_dev = dev if src == node and first else self.acct[src]["devices"][0]
+                s_ip = ip if src == node and first else self.acct[src]["home_ip"]
+                self.add_txn(t, src, h, amt, ttype if is_last else "P2P", 1, rid, typ,
+                             device=s_dev, ip=s_ip)
+                first = first and src != node
+                if not is_last:
+                    t += float(e.exponential(20 * MINUTE)) + 60
+                    if c.evasion_delay_h:
+                        t += float(e.uniform(0, 0.5)) * c.evasion_delay_h * HOUR
+                    src = h
+            arrivals.append(t)
+        if dst in self.acct:  # a mule: it can only forward after the money really arrived
+            self._off[(rid, dst)] = max(self._off.get((rid, dst), 0.0), max(arrivals) - t_out)
+
+    def _send(self, rid, node, hop, t_out, part, typ) -> list:
+        """One forward of money from node to hop (or cash-out). Returns [(arrival_t, amount)].
+        The main-RNG draws here are exactly those of the original code, evasion or not."""
+        r = self.rng
+        if hop == CASH:
+            dst, ttype = self.cash_agents[int(r.integers(len(self.cash_agents)))], "CASH_OUT"
+        else:
+            dst, ttype = hop, "P2P"
+        if not self._evading(rid):
+            self.add_txn(t_out, node, dst, part, ttype, 1, rid, typ, ip=self.pick_ip(node, 0.4))
+            return [(t_out, part)]
+        ip = self.pick_ip(node, 0.4)
+        dev = self.pick_device(node) if (0 <= t_out < self.T and part > 0) else None
+        self._evade(rid, node, dst, ttype, t_out, part, typ, dev, ip)
+        return [(t_out, part)]  # nominal arrival: downstream main-RNG logic sees the baseline
 
     def _new_mule(self, rid: str, typology: str, ring_start: float, dormant: bool = False,
                   device: str | None = None) -> str:
@@ -560,14 +653,11 @@ class Generator:
             for w in r.dirichlet(np.ones(n_parts)):
                 hop = next_hops[int(r.integers(len(next_hops)))]
                 part = float(round(total * w))
-                if hop == CASH:
-                    agent = self.cash_agents[int(r.integers(len(self.cash_agents)))]
-                    self.add_txn(t_out, node, agent, part, "CASH_OUT", 1, rid, typ,
-                                 ip=self.pick_ip(node, 0.4))
-                else:
-                    self.add_txn(t_out, node, hop, part, "P2P", 1, rid, typ,
-                                 ip=self.pick_ip(node, 0.4))
-                    out[hop].append((t_out, part))
+                arrivals = self._send(rid, node, hop, t_out, part, typ)
+                if hop != CASH:
+                    # One aggregated arrival per forward, so the next mule's main-RNG draws are the
+                    # same whether or not the payment was split (keeps the legit world identical).
+                    out[hop].append((max(a for a, _ in arrivals), float(sum(b for _, b in arrivals))))
                 t_out += float(r.uniform(1, 20)) * MINUTE
         return out
 
@@ -610,7 +700,8 @@ class Generator:
                 nxt = cyc[(i + 1) % len(cyc)]
                 t += self.mule_delay()
                 amount = float(round(amount * r.uniform(0.97, 1.0)))
-                self.add_txn(t, node, nxt, amount, "P2P", 1, rid, typ, ip=self.pick_ip(node, 0.4))
+                arr = self._send(rid, node, nxt, t, amount, typ)
+                t, amount = max(a for a, _ in arr), float(sum(b for _, b in arr))
         self._route(rid, cyc[0], [(t, amount)], [CASH])
 
     def ring_rapid_pass_through(self, s):
