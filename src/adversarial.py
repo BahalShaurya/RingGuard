@@ -113,7 +113,7 @@ def main() -> None:
         results[name] = res
         print({k: (round(v, 3) if isinstance(v, float) else v) for k, v in res.items()}, flush=True)
 
-    (REPORTS / "phase11_adversarial.json").write_text(json.dumps(results, indent=2))
+    (REPORTS / "phase11_adversarial.json").write_text(json.dumps(results, indent=2), newline="\n")
     write_report(results)
 
 
@@ -170,7 +170,7 @@ def write_report(results: dict) -> None:
         "generator that made the training data.",
     ]
     text = "\n".join(lines)
-    (REPORTS / "phase11_adversarial.md").write_text(text + "\n", encoding="utf-8")
+    (REPORTS / "phase11_adversarial.md").write_text(text + "\n", encoding="utf-8", newline="\n")
     print(text)
 
 

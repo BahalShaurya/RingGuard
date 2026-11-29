@@ -236,7 +236,7 @@ def write_report(res: dict, records: list[dict], g: nx.Graph, seeds: set, meta: 
         "victim_loss_partially_recovered_share": float(pr.loc[pr["partial"], "victim_loss"].sum()
                                                        / pr["victim_loss"].sum()),
     }
-    (REPORTS / "phase5_ring_metrics.json").write_text(json.dumps(metrics, indent=2))
+    (REPORTS / "phase5_ring_metrics.json").write_text(json.dumps(metrics, indent=2), newline="\n")
     by_typ = pr.groupby("typology").agg(rings=("ring_id", "size"), mules=("n_mules", "sum"),
                                         found=("mules_found", "sum"),
                                         full=("full_same_record", "sum"), partial=("partial", "sum"))
@@ -281,7 +281,7 @@ def write_report(res: dict, records: list[dict], g: nx.Graph, seeds: set, meta: 
         "active window. Ordinary friends can be included, so treat it as an upper bound.",
     ]
     text = "\n".join(lines)
-    (REPORTS / "phase5_rings.md").write_text(text + "\n", encoding="utf-8")
+    (REPORTS / "phase5_rings.md").write_text(text + "\n", encoding="utf-8", newline="\n")
     print(text)
 
 

@@ -96,7 +96,7 @@ def main() -> None:
     ]
     text = "\n".join(lines)
     REPORTS.mkdir(exist_ok=True)
-    (REPORTS / "phase3_rules_features.md").write_text(text + "\n", encoding="utf-8")
+    (REPORTS / "phase3_rules_features.md").write_text(text + "\n", encoding="utf-8", newline="\n")
     print(text)
 
 

@@ -77,10 +77,11 @@ def main() -> None:
             lines += [f"  - {k}" for k in diff]
             lines += ["", "Compared outputs:", ""] + [f"- `{k}`" for k in sorted(a)]
             REPORTS.mkdir(exist_ok=True)
-            (REPORTS / "phase6_determinism.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+            (REPORTS / "phase6_determinism.md").write_text("\n".join(lines) + "\n", encoding="utf-8",
+                                                           newline="\n")
         sys.exit(1 if diff else 0)
     fp = fingerprint()
-    (DATA / "fingerprint.json").write_text(json.dumps(fp, indent=2))
+    (DATA / "fingerprint.json").write_text(json.dumps(fp, indent=2), newline="\n")
     print(f"{len(fp)} outputs fingerprinted -> data/fingerprint.json")
 
 

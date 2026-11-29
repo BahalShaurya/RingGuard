@@ -831,7 +831,7 @@ def save(frames: dict[str, pd.DataFrame], cfg: GenConfig, out_dir: Path = DATA_D
     for name, df in frames.items():
         df.to_parquet(out_dir / f"{name}.parquet", index=False)
         manifest["files"][name] = {"rows": len(df), "sha256": frame_hash(df)}
-    (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2))
+    (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), newline="\n")
     return manifest
 
 

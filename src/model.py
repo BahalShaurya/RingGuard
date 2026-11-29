@@ -76,7 +76,7 @@ def snapshots(tables: dict, cache: bool = True) -> tuple[pd.DataFrame, pd.DataFr
     train, test = make_snapshots(tables, DATA_START, TRAIN_END, DATA_END)
     train.to_parquet(tr_path)
     test.to_parquet(te_path)
-    stamp.write_text(manifest)
+    stamp.write_text(manifest, newline="\n")
     return train, test
 
 
@@ -208,7 +208,7 @@ def main() -> None:
             model.save_model(MODELS / "xgb.json")
             (MODELS / "xgb_meta.json").write_text(json.dumps(
                 {"features": cols, "threshold": thr, "grow_threshold": recall_threshold(ytr, oof, 0.9),
-                 "params": XGB_PARAMS, "train_end": TRAIN_END}, indent=2))
+                 "params": XGB_PARAMS, "train_end": TRAIN_END}, indent=2), newline="\n")
             pd.DataFrame({"oof": oof, "label": ytr}, index=train.index).to_parquet(
                 DATA_DIR / "oof_train.parquet")
             xgb_model = model
@@ -246,7 +246,7 @@ def main() -> None:
     fp_roles = top[top["label"] == 0]["gt_role"].value_counts()
 
     REPORTS.mkdir(exist_ok=True)
-    (REPORTS / "phase4_metrics.json").write_text(json.dumps(results, indent=2))
+    (REPORTS / "phase4_metrics.json").write_text(json.dumps(results, indent=2), newline="\n")
     write_report(results, train, test, global_imp, fp_roles)
 
 
@@ -300,7 +300,7 @@ def write_report(results, train, test, global_imp, fp_roles) -> None:
         "```", fp_roles.to_string() if len(fp_roles) else "(none)", "```",
     ]
     text = "\n".join(lines)
-    (REPORTS / "phase4_model.md").write_text(text + "\n", encoding="utf-8")
+    (REPORTS / "phase4_model.md").write_text(text + "\n", encoding="utf-8", newline="\n")
     print(text)
 
 
