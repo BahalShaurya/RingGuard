@@ -1,0 +1,14 @@
+{
+  "test_rings": 16,
+  "full_same_record": 10,
+  "full_any_record": 12,
+  "partial": 16,
+  "found_in_multi_account_ring": 16,
+  "records": 42,
+  "multi_account_rings": 19,
+  "singles": 23,
+  "ring_record_precision": 0.8947368421052632,
+  "account_precision_in_records": 0.7433628318584071,
+  "accounts_in_records": 113,
+  "victim_loss_partially_recovered_share": 1.0
+}

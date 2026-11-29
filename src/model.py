@@ -97,6 +97,13 @@ def f1_threshold(y: np.ndarray, s: np.ndarray) -> float:
     return float(t[int(np.argmax(f1))])
 
 
+def recall_threshold(y: np.ndarray, s: np.ndarray, target: float) -> float:
+    """Highest threshold whose recall on (y, s) is still >= target."""
+    pos = np.sort(s[y == 1])[::-1]
+    k = int(np.ceil(target * len(pos)))
+    return float(pos[max(0, k - 1)])
+
+
 def at_threshold(y: np.ndarray, s: np.ndarray, thr: float) -> dict:
     alert = s >= thr
     tp = int((alert & (y == 1)).sum())
@@ -200,8 +207,10 @@ def main() -> None:
             MODELS.mkdir(exist_ok=True)
             model.save_model(MODELS / "xgb.json")
             (MODELS / "xgb_meta.json").write_text(json.dumps(
-                {"features": cols, "threshold": thr, "params": XGB_PARAMS,
-                 "train_end": TRAIN_END}, indent=2))
+                {"features": cols, "threshold": thr, "grow_threshold": recall_threshold(ytr, oof, 0.9),
+                 "params": XGB_PARAMS, "train_end": TRAIN_END}, indent=2))
+            pd.DataFrame({"oof": oof, "label": ytr}, index=train.index).to_parquet(
+                DATA_DIR / "oof_train.parquet")
             xgb_model = model
 
     # Sensitivity: 30% of training rings never discovered (labels incomplete, as in reality).
