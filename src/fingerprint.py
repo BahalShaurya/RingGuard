@@ -30,6 +30,8 @@ def db_hash(path: Path) -> dict:
     con = sqlite3.connect(path)
     try:
         for (name,) in con.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"):
+            if name == "audit_log":  # real-clock timestamps by design; verified by audit.verify
+                continue
             rows = con.execute(f'SELECT * FROM "{name}" ORDER BY 1, 2').fetchall()
             out[f"db:{name}"] = _h(repr(rows).encode())
     finally:

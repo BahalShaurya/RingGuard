@@ -21,7 +21,7 @@ import networkx as nx
 import numpy as np
 import pandas as pd
 
-from src import db
+from src import audit, db
 from src import schema as S
 from src.features import RULES, window
 from src.graph import DATA_DIR, load_tables, ordered_subgraph
@@ -189,7 +189,7 @@ def main() -> None:
     groups = [groups[i] for i in order]
 
     engine = db.get_engine()
-    db.reset_db(engine)
+    db.reset_case_tables(engine)
     records = []
     with db.session(engine) as s:
         for i, members in enumerate(groups, start=1):
@@ -207,6 +207,10 @@ def main() -> None:
                                  sender_id=r.sender_id, receiver_id=r.receiver_id,
                                  amount=float(r.amount), type=r.type, flow=r.flow))
             records.append(rec)
+        audit.append(s, actor="system", action="cases_rebuilt", entity_type="pipeline",
+                     entity_id="rings", payload={"records": len(records),
+                                                 "seed_threshold": meta["threshold"],
+                                                 "grow_threshold": meta["grow_threshold"]})
         s.commit()
 
     kinds = [r["kind"] for r in records]

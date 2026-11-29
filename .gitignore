@@ -23,3 +23,6 @@ models/
 .idea/
 Thumbs.db
 .DS_Store
+
+# Local Claude/editor config
+.claude/

@@ -60,7 +60,7 @@ def test_ring_recall_full_partial_and_split():
 
 def test_db_round_trip(tmp_path):
     engine = db.get_engine(tmp_path / "t.db")
-    db.reset_db(engine)
+    db.reset_case_tables(engine)
     with db.session(engine) as s:
         r = db.Ring(ring_id="RG-0001", kind="ring", risk_score=0.9, max_score=0.95, n_members=2,
                     total_amount=100.0, cash_out_amount=50.0, inbound_external_amount=80.0,
