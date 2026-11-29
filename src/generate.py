@@ -41,20 +41,21 @@ class GenConfig:
     seed: int = 42
     start: str = "2026-01-01"
     days: int = 120
-    n_individuals: int = 5000
-    n_merchants: int = 250
-    n_retail_traders: int = 25
-    n_wholesale_traders: int = 15
-    n_employers: int = 60
-    n_billers: int = 20
-    n_cash_agents: int = 30
-    n_cgnat_ips: int = 200
-    n_families: int = 300
-    n_remitters: int = 120
-    n_chit_groups: int = 15
-    n_dormant_legit: int = 60
+    # Sized so mules are ~1.5% of accounts (6% inflated precision@k unrealistically).
+    n_individuals: int = 15_500
+    n_merchants: int = 775
+    n_retail_traders: int = 75
+    n_wholesale_traders: int = 45
+    n_employers: int = 185
+    n_billers: int = 40
+    n_cash_agents: int = 90
+    n_cgnat_ips: int = 600
+    n_families: int = 930
+    n_remitters: int = 370
+    n_chit_groups: int = 45
+    n_dormant_legit: int = 185
     frac_new_legit: float = 0.08
-    rings_per_typology: int = 10
+    rings_per_typology: int = 7
     mule_camouflage_rate: float = 0.3
 
 

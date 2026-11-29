@@ -6,6 +6,12 @@ Graph-based money-mule and fraud-ring detection for UPI-style payments, built en
 Status: under construction. Metrics will be written into this README by a reporting script;
 no number here is typed by hand.
 
+## Zero-cost by design
+
+Everything runs locally for free: no paid API, cloud service or dataset is required. The LLM case
+assistant works fully offline (template fallback, optionally a free local model); a paid Claude API
+key is an optional extra and that path is only tested against a mock unless stated otherwise.
+
 ## Transaction schema (shared across projects)
 
 | column | meaning |
