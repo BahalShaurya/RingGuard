@@ -54,6 +54,7 @@ class GenConfig:
     n_remitters: int = 370
     n_chit_groups: int = 45
     n_dormant_legit: int = 185
+    n_group_collectors: int = 600
     frac_new_legit: float = 0.08
     rings_per_typology: int = 7
     mule_camouflage_rate: float = 0.3
@@ -125,6 +126,10 @@ class Generator:
             k = 2 * (n - len(out)) + 4
             days = self.rng.integers(d_lo, max(d_lo + 1, d_hi), k)
             tod = np.clip(self.rng.normal(15.0, 3.5, k), 6.5, 23.9) * HOUR
+            # ~5% of ordinary activity happens at night (00:00-06:30 IST), so night-time
+            # mule forwarding is not a free give-away.
+            night = self.rng.random(k) < 0.05
+            tod[night] = self.rng.uniform(0, 6.5, int(night.sum())) * HOUR
             t = days * DAY + tod - IST_OFFSET
             out.extend(t[(t >= t_lo) & (t < t_hi)].tolist())
         return np.sort(np.array(out[:n]))
@@ -274,6 +279,55 @@ class Generator:
         for t in self.daytime(r.poisson(3 / 30 * span * min(1.0, scale * 2)), t_lo, self.T):
             self.add_txn(t, aid, billers[int(r.integers(3))], self.amt(1100, 0.7, 99, 15_000), "BILL")
 
+        # Cash withdrawals at agents / UPI-ATMs; ~6% of people live mostly on cash.
+        heavy_cash = r.random() < 0.06
+        rate = (0.12 if heavy_cash else 0.015) * act
+        for t in self.daytime(r.poisson(rate * span), t_lo, self.T):
+            self.add_txn(t, aid, self.cash_agents[int(r.integers(len(self.cash_agents)))],
+                         self.amt(3_000 if heavy_cash else 2_000, 0.6, 100, 40_000), "CASH_OUT")
+
+        # One unusually busy day for ~8% of people (wedding shopping, hospital, a trip).
+        if r.random() < 0.08:
+            day = float(r.integers(int(t_lo // DAY), self.cfg.days)) * DAY
+            for t in self.daytime(int(r.integers(6, 16)), day, day + DAY):
+                if r.random() < 0.6:
+                    self.add_txn(t, aid, self.merchants[int(r.integers(len(self.merchants)))],
+                                 self.amt(2_500, 1.0, 50, 80_000), "P2M")
+                else:
+                    self.add_txn(t, aid, friends[int(r.integers(len(friends)))],
+                                 self.amt(3_000, 1.0, 50, 80_000), "P2P")
+
+    def group_collections(self, n_collectors: int) -> None:
+        """Flatmates/trip groups: friends pay one person, who pays the landlord or venue within the
+        hour. Legit fan-in followed by a rapid ~100% pass-through."""
+        r = self.rng
+        collectors = [self.individuals[i] for i in r.choice(len(self.individuals), n_collectors,
+                                                            replace=False)]
+        for c in collectors:
+            if self.acct[c][S.GT_ROLE] == "individual":
+                self.acct[c][S.GT_ROLE] = "group_collector"
+            lo = max(0.0, self.acct[c]["created_t"])
+            friends = self.friends[c]
+            for _ in range(int(r.integers(1, 5))):
+                t0 = float(self.daytime(1, lo, self.T - DAY)[0]) if self.T - DAY > lo else None
+                if t0 is None:
+                    break
+                share = self.amt(2_000, 0.7, 200, 30_000)
+                payers = [friends[i] for i in r.choice(len(friends), min(len(friends),
+                                                                         int(r.integers(3, 7))),
+                                                       replace=False)]
+                times = np.sort(t0 + r.uniform(0, 6 * HOUR, len(payers)))
+                for p, t in zip(payers, times, strict=True):
+                    self.add_txn(t, p, c, float(round(share * r.uniform(0.95, 1.05))), "P2P")
+                total = float(round(share * (len(payers) + 1)))
+                t_out = times[-1] + r.uniform(5, 60) * MINUTE
+                if r.random() < 0.5:
+                    landlord = self.individuals[int(r.integers(len(self.individuals)))]
+                    self.add_txn(t_out, c, landlord, total, "P2P")
+                else:
+                    self.add_txn(t_out, c, self.merchants[int(r.integers(len(self.merchants)))],
+                                 total, "P2M")
+
     def salaries(self) -> None:
         r = self.rng
         dates = pd.date_range(self.cfg.start, periods=self.cfg.days, freq="D")
@@ -342,7 +396,16 @@ class Generator:
             if r.random() < 0.6:
                 src = self.individuals[int(r.integers(len(self.individuals)))]
                 t = self.acct[aid]["active_from"] + r.uniform(0, 2) * DAY
-                self.add_txn(t, src, aid, self.amt(60_000, 0.8, 10_000, 500_000), "P2P")
+                amount = self.amt(60_000, 0.8, 10_000, 500_000)
+                self.add_txn(t, src, aid, amount, "P2P")
+                if r.random() < 0.5:  # moves it on quickly (own account elsewhere, a relative)
+                    dests = [self.individuals[int(r.integers(len(self.individuals)))]
+                             for _ in range(int(r.integers(1, 3)))]
+                    out = amount * r.uniform(0.7, 1.0)
+                    t_out = t + r.uniform(1, 36) * HOUR
+                    for d in dests:
+                        self.add_txn(t_out, aid, d, float(round(out / len(dests))), "P2P")
+                        t_out += r.uniform(2, 30) * MINUTE
 
     def merchant_and_trader_flows(self) -> None:
         """Shopkeepers settle most of the day's takings each evening (cash-out or supplier);
@@ -593,6 +656,7 @@ class Generator:
         self.family_transfers()
         self.chit_funds()
         self.dormant_wakeups()
+        self.group_collections(self.cfg.n_group_collectors)
         self.inject_rings()
         self.merchant_and_trader_flows()
         return self.to_frames()

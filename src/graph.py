@@ -59,19 +59,21 @@ def build_link_graph(tx: pd.DataFrame, accounts: pd.DataFrame, account_devices: 
                      cutoff: str | None = None) -> nx.Graph:
     """Bipartite account--device / account--ip graph.
 
-    Device links come from the account_devices registry *and* from devices seen in transactions
-    before the cutoff; IP links only from transactions (an IP is only observed when used).
+    With a cutoff, links come only from transactions before it: the account_devices registry is
+    static (it already holds devices a ring only starts sharing later), so using it would leak the
+    future. Without a cutoff (full-period analysis) the registry is merged in as well.
     """
     tx = _before(tx, cutoff)
     g = nx.Graph()
     for aid in sorted(accounts["account_id"]):
         g.add_node(aid, kind="account")
 
-    dev_edges = pd.concat([
-        account_devices[["account_id", S.DEVICE]].assign(count=0),
-        tx.groupby([S.SENDER, S.DEVICE]).size().rename("count").reset_index()
-          .rename(columns={S.SENDER: "account_id"}),
-    ]).groupby(["account_id", S.DEVICE], sort=True)["count"].sum().reset_index()
+    seen = (tx.groupby([S.SENDER, S.DEVICE]).size().rename("count").reset_index()
+              .rename(columns={S.SENDER: "account_id"}))
+    parts = [seen] if cutoff is not None else [
+        account_devices[["account_id", S.DEVICE]].assign(count=0), seen]
+    dev_edges = (pd.concat(parts).groupby(["account_id", S.DEVICE], sort=True)["count"]
+                   .sum().reset_index())
     ip_edges = (tx.groupby([S.SENDER, S.IP], sort=True).size().rename("count").reset_index()
                   .rename(columns={S.SENDER: "account_id"}))
 
