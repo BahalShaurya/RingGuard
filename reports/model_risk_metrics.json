@@ -1,0 +1,132 @@
+{
+  "account_type": [
+    {
+      "account_type": "business",
+      "accounts": 465,
+      "mules": 0,
+      "alerts": 0,
+      "false_pos": 0,
+      "fp_rate_per_10k_legit": 0.0,
+      "recall": NaN
+    },
+    {
+      "account_type": "individual",
+      "accounts": 21071,
+      "mules": 71,
+      "alerts": 87,
+      "false_pos": 23,
+      "fp_rate_per_10k_legit": 11.0,
+      "recall": 0.901
+    },
+    {
+      "account_type": "merchant",
+      "accounts": 1067,
+      "mules": 17,
+      "alerts": 17,
+      "false_pos": 0,
+      "fp_rate_per_10k_legit": 0.0,
+      "recall": 1.0
+    }
+  ],
+  "account_age": [
+    {
+      "account_age": "established",
+      "accounts": 21410,
+      "mules": 57,
+      "alerts": 72,
+      "false_pos": 22,
+      "fp_rate_per_10k_legit": 10.3,
+      "recall": 0.877
+    },
+    {
+      "account_age": "opened in window",
+      "accounts": 1193,
+      "mules": 31,
+      "alerts": 32,
+      "false_pos": 1,
+      "fp_rate_per_10k_legit": 8.6,
+      "recall": 1.0
+    }
+  ],
+  "activity_quartile": [
+    {
+      "activity_quartile": "Q1 (least active)",
+      "accounts": 5651,
+      "mules": 48,
+      "alerts": 56,
+      "false_pos": 9,
+      "fp_rate_per_10k_legit": 16.1,
+      "recall": 0.979
+    },
+    {
+      "activity_quartile": "Q2",
+      "accounts": 5651,
+      "mules": 24,
+      "alerts": 22,
+      "false_pos": 2,
+      "fp_rate_per_10k_legit": 3.6,
+      "recall": 0.833
+    },
+    {
+      "activity_quartile": "Q3",
+      "accounts": 5650,
+      "mules": 12,
+      "alerts": 17,
+      "false_pos": 6,
+      "fp_rate_per_10k_legit": 10.6,
+      "recall": 0.917
+    },
+    {
+      "activity_quartile": "Q4 (most active)",
+      "accounts": 5651,
+      "mules": 4,
+      "alerts": 9,
+      "false_pos": 6,
+      "fp_rate_per_10k_legit": 10.6,
+      "recall": 0.75
+    }
+  ],
+  "psi": [
+    {
+      "feature": "pagerank",
+      "psi_train_vs_test": 0.001
+    },
+    {
+      "feature": "hold_min_h",
+      "psi_train_vs_test": 0.001
+    },
+    {
+      "feature": "cashout_share",
+      "psi_train_vs_test": 0.001
+    },
+    {
+      "feature": "account_age_days",
+      "psi_train_vs_test": 0.006
+    },
+    {
+      "feature": "out_within_1h_share",
+      "psi_train_vs_test": 0.001
+    },
+    {
+      "feature": "out_amount_max",
+      "psi_train_vs_test": 0.001
+    },
+    {
+      "feature": "in_amount_mean",
+      "psi_train_vs_test": 0.087
+    },
+    {
+      "feature": "p2m_out_share",
+      "psi_train_vs_test": 0.001
+    },
+    {
+      "feature": "reciprocal_amount_share",
+      "psi_train_vs_test": 0.003
+    },
+    {
+      "feature": "in_amount_max",
+      "psi_train_vs_test": 0.001
+    }
+  ],
+  "threshold": 0.3135433793067932
+}
