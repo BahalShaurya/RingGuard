@@ -13,9 +13,10 @@ from typing import Literal
 from fastapi import Depends, FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from src import audit, cases, db
+from src import assistant, audit, cases, db
 
 app = FastAPI(title="RingGuard", version="0.1.0",
               description="Fraud-ring case API on synthetic data. No authentication (prototype).")
@@ -122,3 +123,65 @@ def audit_entries(s: Session = Depends(get_session), limit: int = Query(100, ge=
 @app.get("/audit/verify")
 def audit_verify(s: Session = Depends(get_session)) -> dict:
     return audit.verify(s)
+
+
+# ---------------------------------------------------------------------------- LLM assistant
+class AnalystIn(BaseModel):
+    analyst: str = Field(min_length=1, max_length=64)
+
+
+class DecisionIn(BaseModel):
+    analyst: str = Field(min_length=1, max_length=64)
+    decision: Literal["approve", "reject"]
+    note: str = Field(default="", max_length=2000)
+
+
+def draft_out(d: db.StrDraft) -> dict:
+    return {"draft_id": d.draft_id, "case_id": d.case_id, "ring_id": d.ring_id,
+            "status": d.status, "maker": d.maker, "checker": d.checker,
+            "generated_by": d.generated_by, "created_at": d.created_at,
+            "decided_at": d.decided_at, "content_hash": d.content_hash,
+            "guardrail_notes": [n for n in d.guardrail_notes.split("\n") if n],
+            "content": d.content}
+
+
+@app.post("/cases/{case_id}/summary")
+def case_summary(case_id: str, body: AnalystIn, s: Session = Depends(get_session)) -> dict:
+    """Drafted case summary. Facts come only from the case database; the LLM never decides."""
+    try:
+        return assistant.summarize_case(s, case_id, body.analyst)
+    except KeyError:
+        raise HTTPException(404, f"case {case_id} not found") from None
+
+
+@app.post("/cases/{case_id}/str-drafts")
+def create_str(case_id: str, body: AnalystIn, s: Session = Depends(get_session)) -> dict:
+    """Create a DRAFT STR (illustrative layout, not FIU-IND format). The caller is the maker."""
+    try:
+        return draft_out(assistant.create_str_draft(s, case_id, body.analyst))
+    except KeyError:
+        raise HTTPException(404, f"case {case_id} not found") from None
+    except db.MakerCheckerError as e:
+        raise HTTPException(403, str(e)) from None
+
+
+@app.get("/str-drafts/{draft_id}")
+def get_str(draft_id: str, s: Session = Depends(get_session)) -> dict:
+    d = s.get(db.StrDraft, draft_id)
+    if d is None:
+        raise HTTPException(404, f"draft {draft_id} not found")
+    return draft_out(d)
+
+
+@app.post("/str-drafts/{draft_id}/decision")
+def decide(draft_id: str, body: DecisionIn, s: Session = Depends(get_session)) -> dict:
+    """Checker approves or rejects. Must be a different human from the maker (ORM + DB trigger)."""
+    try:
+        d = assistant.decide_str(s, draft_id, body.analyst, body.decision == "approve", body.note)
+    except KeyError:
+        raise HTTPException(404, f"draft {draft_id} not found") from None
+    except db.MakerCheckerError as e:
+        raise HTTPException(403, str(e)) from None
+    except IntegrityError as e:  # database trigger refused
+        raise HTTPException(403, f"database refused: {e.orig}") from None
+    return draft_out(d)

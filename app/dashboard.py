@@ -19,8 +19,9 @@ import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 from pyvis.network import Network  # noqa: E402
 from sqlalchemy import select  # noqa: E402
+from sqlalchemy.exc import IntegrityError  # noqa: E402
 
-from src import audit, cases, db  # noqa: E402
+from src import assistant, audit, cases, db  # noqa: E402
 from src.features import RULES  # noqa: E402
 
 DATA = ROOT / "data"
@@ -152,8 +153,8 @@ c3.metric("Money moved (INR)", f"{info['total_amount']:,.0f}")
 c4.metric("Victims (est., upper bound)", info["n_victims_est"])
 c5.metric("Status", info["status"])
 
-tab_graph, tab_time, tab_why, tab_act = st.tabs(["Ring graph", "Timeline", "Why flagged",
-                                                 "Actions & audit"])
+tab_graph, tab_time, tab_why, tab_act, tab_llm = st.tabs(
+    ["Ring graph", "Timeline", "Why flagged", "Actions & audit", "Assistant (drafts only)"])
 
 with tab_graph:
     if txns.empty:
@@ -217,3 +218,53 @@ with tab_act:
                                     "action": e.action, "payload": e.payload,
                                     "hash": e.hash[:16] + "..."} for e in log]),
                      hide_index=True, width="stretch")
+
+with tab_llm:
+    provider, provider_note = assistant.get_provider()
+    st.caption(f"Drafting engine: {provider.name}. The assistant only drafts from case-database "
+               "facts; a different analyst must approve any STR draft (maker-checker). "
+               + (provider_note or ""))
+    l1, l2 = st.columns(2)
+    if l1.button("Draft case summary", width="stretch"):
+        if not analyst.strip():
+            st.error("Enter your analyst name in the sidebar first.")
+        else:
+            with db.session(engine()) as s:
+                st.session_state["summary"] = assistant.summarize_case(
+                    s, info["case_id"], analyst, provider, provider_note)
+    if l2.button("Create STR draft (I am the maker)", width="stretch"):
+        if not analyst.strip():
+            st.error("Enter your analyst name in the sidebar first.")
+        else:
+            with db.session(engine()) as s:
+                d = assistant.create_str_draft(s, info["case_id"], analyst, provider, provider_note)
+                st.success(f"{d.draft_id} created by {d.maker} ({d.generated_by})")
+    summ = st.session_state.get("summary")
+    if summ and summ["case_id"] == info["case_id"]:
+        st.markdown(f"**Case summary** ({summ['generated_by']})")
+        st.write(summ["summary"])
+        for n in summ["guardrail_notes"]:
+            st.warning(n)
+
+    with db.session(engine()) as s:
+        drafts = s.execute(select(db.StrDraft).where(db.StrDraft.case_id == info["case_id"])
+                           .order_by(db.StrDraft.draft_id.desc())).scalars().all()
+        for d in drafts:
+            with st.expander(f"{d.draft_id}: {d.status} | maker {d.maker} | "
+                             f"checker {d.checker or '-'} | {d.generated_by}"):
+                for n in [x for x in d.guardrail_notes.splitlines() if x]:
+                    st.warning(n)
+                st.text(d.content)
+                if d.status == "draft":
+                    a1, a2 = st.columns(2)
+                    choice = None
+                    if a1.button("Approve as checker", key=f"ap_{d.draft_id}", width="stretch"):
+                        choice = True
+                    if a2.button("Reject as checker", key=f"rj_{d.draft_id}", width="stretch"):
+                        choice = False
+                    if choice is not None:
+                        try:
+                            assistant.decide_str(s, d.draft_id, analyst, approve=choice)
+                            st.rerun()
+                        except (db.MakerCheckerError, IntegrityError) as err:
+                            st.error(f"Refused: {err}")

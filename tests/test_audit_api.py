@@ -125,3 +125,20 @@ def test_api_rejects_bad_action(client):
     r = client.post("/cases/CASE-0001/action", json={"analyst": "alice", "action": "approve"})
     assert r.status_code == 422
     assert client.get("/audit").json() == []
+
+
+def test_api_str_maker_checker(client):
+    r = client.post("/cases/CASE-0001/str-drafts", json={"analyst": "alice"})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["status"] == "draft" and d["maker"] == "alice" and "ILLUSTRATIVE" in d["content"]
+    did = d["draft_id"]
+    r = client.post(f"/str-drafts/{did}/decision", json={"analyst": "alice", "decision": "approve"})
+    assert r.status_code == 403 and "different person" in r.json()["detail"]
+    r = client.post(f"/str-drafts/{did}/decision", json={"analyst": "bob", "decision": "approve"})
+    assert r.status_code == 200 and r.json()["status"] == "approved"
+    r = client.post(f"/str-drafts/{did}/decision", json={"analyst": "carol", "decision": "reject"})
+    assert r.status_code == 403  # decided drafts are immutable
+    s = client.post("/cases/CASE-0001/summary", json={"analyst": "alice"}).json()
+    assert s["generated_by"] == "llm:template" and "CASE-0001" in s["summary"]
+    assert client.get("/audit/verify").json()["ok"]

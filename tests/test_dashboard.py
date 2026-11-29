@@ -53,3 +53,28 @@ def test_action_requires_name_then_writes_audit(seeded):
         assert (e.actor, e.action, e.entity_id) == ("analyst_a", "case_escalate", "CASE-0001")
         assert s.get(db.Case, "CASE-0001").status == "escalated"
         assert audit.verify(s)["ok"]
+
+
+def test_assistant_tab_maker_checker(seeded):
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.sidebar.text_input[0].input("alice").run()
+    create = next(b for b in at.button if "Create STR draft" in b.label)
+    create.click().run()
+    assert not at.exception
+    with db.session(seeded) as s:
+        d = s.query(db.StrDraft).one()
+        assert (d.maker, d.status, d.generated_by) == ("alice", "draft", "llm:template")
+
+    approve = next(b for b in at.button if "Approve as checker" in b.label)
+    approve.click().run()  # alice approving her own draft must be refused
+    assert any("Refused" in e.value for e in at.error)
+    with db.session(seeded) as s:
+        assert s.query(db.StrDraft).one().status == "draft"
+
+    at.sidebar.text_input[0].input("bob").run()
+    next(b for b in at.button if "Approve as checker" in b.label).click().run()
+    assert not at.exception
+    with db.session(seeded) as s:
+        d = s.query(db.StrDraft).one()
+        assert (d.status, d.checker) == ("approved", "bob")
+        assert audit.verify(s)["ok"]
