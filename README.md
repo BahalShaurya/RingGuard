@@ -12,6 +12,18 @@ drafts reports a second analyst must approve.
 (template engine by default, optionally a free local model). A paid Claude API key is optional,
 and that path is tested only against a mock (see Limitations).
 
+## Screenshots
+
+Analyst dashboard on synthetic data (the analyst name is a placeholder).
+
+![Alert queue ranked by ring risk, with the audit chain check in the sidebar](docs/screenshots/alert-queue.jpg)
+
+![Ring graph: ring members in red, cash agents in orange, outside accounts in grey](docs/screenshots/ring-graph.jpg)
+
+![Why flagged: rules that fired and top SHAP drivers for an account](docs/screenshots/why-flagged.jpg)
+
+![Assistant tab: a drafted case summary (offline template engine); STR drafts need a second analyst to approve](docs/screenshots/assistant-summary.jpg)
+
 ## How it works
 
 ```mermaid
