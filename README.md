@@ -22,7 +22,15 @@ Analyst dashboard on synthetic data (the analyst name is a placeholder).
 
 ![Why flagged: rules that fired and top SHAP drivers for an account](docs/screenshots/why-flagged.jpg)
 
-![Assistant tab: a drafted case summary (offline template engine); STR drafts need a second analyst to approve](docs/screenshots/assistant-summary.jpg)
+![Timeline of the ring's transactions by flow type](docs/screenshots/timeline.jpg)
+
+![Actions and audit: analyst marks the case true positive, entries are recorded in the audit log](docs/screenshots/actions-audit.jpg)
+
+![Assistant tab: a drafted case summary (offline template engine)](docs/screenshots/assistant-summary.jpg)
+
+![STR draft created by the maker, marked as needing a second analyst's approval](docs/screenshots/str-draft.jpg)
+
+![STR draft approved by a different analyst (maker-checker); the audit chain stays intact](docs/screenshots/str-approved.jpg)
 
 ## How it works
 
